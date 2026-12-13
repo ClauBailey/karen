@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+voice/.venv/
+voice/models/
+voice/piper/
+voice/voices/
+voice/display_schedule.json
+app/settings.json

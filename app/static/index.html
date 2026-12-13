@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Karen OS</title>
+  <style>
+    :root {
+      --accent: #00ff88;
+      --accent-dim: rgba(0, 255, 136, 0.22);
+      --bg: #020b06;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--accent);
+      font-family: "Courier New", monospace;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: filter 0.6s ease, color 0.35s ease;
+    }
+    body.night-mode {
+      filter: brightness(0.42) saturate(0.8);
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.22) 0px,
+        rgba(0, 0, 0, 0.22) 2px,
+        transparent 2px,
+        transparent 4px
+      );
+      pointer-events: none;
+      z-index: 50;
+    }
+    header {
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.9rem;
+      letter-spacing: 0.12em;
+      z-index: 30;
+    }
+    .header-right {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      background: rgba(0, 255, 136, 0.06);
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .pill-btn:hover {
+      background: rgba(0, 255, 136, 0.18);
+      border-color: var(--accent);
+    }
+    .pill-btn.muted {
+      color: #ff3b30;
+      border-color: rgba(255, 59, 48, 0.5);
+    }
+    .vol-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--accent-dim);
+      background: rgba(2, 16, 9, 0.85);
+      padding: 3px 8px;
+    }
+    .vol-step {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      width: 26px;
+      height: 24px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .vol-step:hover {
+      background: rgba(0, 255, 136, 0.2);
+      border-color: var(--accent);
+    }
+    #vol-slider {
+      width: 110px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    #vol-val {
+      min-width: 44px;
+      text-align: right;
+      font-size: 0.82rem;
+    }
+    #mood-face {
+      font-weight: bold;
+      letter-spacing: 0.1em;
+    }
+    main {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    canvas {
+      width: 100%;
+      height: 55vh;
+      display: block;
+      transition: opacity 0.4s ease;
+    }
+    body.show-dashboard canvas {
+      opacity: 0.22;
+    }
+    #dashboard {
+      position: absolute;
+      inset: 12px 28px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: auto 1fr;
+      gap: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+      z-index: 20;
+    }
+    body.show-dashboard #dashboard {
+      opacity: 1;
+    }
+    .card {
+      border: 1px solid var(--accent-dim);
+      background: rgba(2, 16, 9, 0.78);
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(0, 255, 136, 0.08);
+    }
+    .card-title {
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      opacity: 0.65;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--accent-dim);
+      padding-bottom: 6px;
+    }
+    .clock-time {
+      font-size: 4.2rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 16px var(--accent-dim);
+      line-height: 1.05;
+    }
+    .clock-date {
+      font-size: 1rem;
+      opacity: 0.8;
+      margin-top: 6px;
+      text-transform: uppercase;
+    }
+    .weather-temp {
+      font-size: 3.2rem;
+      font-weight: bold;
+      line-height: 1.1;
+    }
+    .weather-meta {
+      font-size: 1rem;
+      opacity: 0.85;
+      margin-top: 6px;
+    }
+    .bar-row {
+      margin-bottom: 12px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      border: 1px solid var(--accent-dim);
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.5s ease;
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .mc-status {
+      font-size: 1.5rem;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .mc-players {
+      font-size: 0.95rem;
+      opacity: 0.85;
+      line-height: 1.4;
+    }
+    footer {
+      padding: 20px 32px 30px;
+      text-align: center;
+      font-size: 1.45rem;
+      min-height: 84px;
+      text-shadow: 0 0 12px var(--accent-dim);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span>KAREN // W.I.F.E. UNIT <span id="mood-face">[ •_• ]</span></span>
+    <div class="header-right">
+      <div class="vol-box">
+        <button class="pill-btn" id="vol-mute" title="Silenciar / Activar">VOL</button>
+        <button class="vol-step" id="vol-down" title="Bajar volumen">-</button>
+        <input type="range" id="vol-slider" min="0" max="120" step="5" value="100" />
+        <button class="vol-step" id="vol-up" title="Subir volumen">+</button>
+        <span id="vol-val">100%</span>
+      </div>
+      <button class="pill-btn" id="dash-badge">DASH: ON</button>
+      <button class="pill-btn" id="night-badge">NOCHE: OFF</button>
+      <span id="status-badge">ESTADO: IDLE</span>
+    </div>
+  </header>
+
+  <main>
+    <canvas id="wave"></canvas>
+
+    <section id="dashboard">
+      <div class="card">
+        <div class="card-title">SISTEMA // RELOJ LOCAL</div>
+        <div class="clock-time" id="clock-time">--:--</div>
+        <div class="clock-date" id="clock-date">CARGANDO FECHA...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" id="weather-city">CLIMA // LOCAL</div>
+        <div class="weather-temp" id="weather-temp">--°C</div>
+        <div class="weather-meta" id="weather-desc">Consultando clima...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">OPTIPLEX // RECURSOS</div>
+        <div class="bar-row">
+          <div class="bar-label"><span>CPU</span><span id="cpu-val">0%</span></div>
+          <div class="bar-track"><div class="bar-fill" id="cpu-bar"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>RAM</span><span id="ram-val">0 / 16 GB</span></div>
+          <div class="bar-track"><div class="bar-fill" id="ram-bar"></div></div>
+        </div>
+        <div class="bar-label" style="margin-top:6px; opacity:0.8;">
+          <span id="temp-val">TEMP: --°C</span>
+          <span id="disk-val">SSD LIBRE: -- GB</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">MINECRAFT // 1.21.11</div>
+        <div class="mc-status" id="mc-status">VERIFICANDO...</div>
+        <div class="mc-players" id="mc-players">Jugadores: --</div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="subtitle">SISTEMA EN LÍNEA</footer>
+
+  <script>
+    const canvas = document.getElementById("wave");
+    const ctx = canvas.getContext("2d");
+    const badge = document.getElementById("status-badge");
+    const dashBadge = document.getElementById("dash-badge");
+    const nightBadge = document.getElementById("night-badge");
+    const moodFace = document.getElementById("mood-face");
+    const subtitle = document.getElementById("subtitle");
+
+    const volMute = document.getElementById("vol-mute");
+    const volDown = document.getElementById("vol-down");
+    const volUp = document.getElementById("vol-up");
+    const volSlider = document.getElementById("vol-slider");
+    const volVal = document.getElementById("vol-val");
+
+    let state = "idle";
+    let mood = "normal";
+    let dashboardEnabled = true;
+    let nightMode = false;
+    let currentVolume = 100;
+    let isMuted = false;
+    let phase = 0;
+
+    const MOOD_STYLES = {
+      normal:    { color: "#00ff88", face: "[ •_• ]" },
+      sarcastic: { color: "#d4ff00", face: "[ ¬_¬ ]" },
+      alert:     { color: "#ff3b30", face: "[ ! _ ! ]" },
+      happy:     { color: "#00ffcc", face: "[ ^_^ ]" }
+    };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function applyVolumeUI() {
+      volSlider.value = currentVolume;
+      volVal.textContent = isMuted ? "MUTE" : `${currentVolume}%`;
+      volMute.textContent = isMuted ? "MUTE" : "VOL";
+      volMute.classList.toggle("muted", isMuted);
+    }
+
+    async function sendVolume(payload) {
+      try {
+        const res = await fetch("/api/volume", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          currentVolume = d.volume;
+          isMuted = d.muted;
+          applyVolumeUI();
+        }
+      } catch (e) {}
+    }
+
+    volMute.addEventListener("click", () => sendVolume({ muted: !isMuted }));
+    volDown.addEventListener("click", () => sendVolume({ delta: -10 }));
+    volUp.addEventListener("click", () => sendVolume({ delta: 10 }));
+    volSlider.addEventListener("input", () => {
+      volVal.textContent = `${volSlider.value}%`;
+    });
+    volSlider.addEventListener("change", () => {
+      sendVolume({ volume: parseInt(volSlider.value, 10) });
+    });
+
+    dashBadge.addEventListener("click", async () => {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dashboard_enabled: !dashboardEnabled }),
+      });
+    });
+
+    nightBadge.addEventListener("click", async () => {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ night_mode: !nightMode }),
+      });
+    });
+
+    function applyUI() {
+      const m = MOOD_STYLES[mood] || MOOD_STYLES.normal;
+      document.documentElement.style.setProperty("--accent", m.color);
+      moodFace.textContent = m.face;
+      badge.textContent = `ESTADO: ${state.toUpperCase()}`;
+      dashBadge.textContent = dashboardEnabled ? "DASH: ON" : "DASH: OFF";
+      nightBadge.textContent = nightMode ? "NOCHE: ON" : "NOCHE: OFF";
+      document.body.classList.toggle("night-mode", nightMode);
+      document.body.classList.toggle("show-dashboard", dashboardEnabled && state === "idle");
+      applyVolumeUI();
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock-time").textContent = now.toLocaleTimeString("es-CL", {
+        hour: "2-digit", minute: "2-digit", hour12: false
+      });
+      document.getElementById("clock-date").textContent = now.toLocaleDateString("es-CL", {
+        weekday: "long", day: "numeric", month: "long"
+      });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    async function fetchTelemetry() {
+      if (!dashboardEnabled) return;
+      try {
+        const res = await fetch("/api/telemetry");
+        if (!res.ok) return;
+        const d = await res.json();
+
+        document.getElementById("cpu-val").textContent = `${d.cpu_percent}%`;
+        document.getElementById("cpu-bar").style.width = `${d.cpu_percent}%`;
+        document.getElementById("ram-val").textContent = `${d.ram_used_gb} / ${d.ram_total_gb} GB (${d.ram_percent}%)`;
+        document.getElementById("ram-bar").style.width = `${d.ram_percent}%`;
+        document.getElementById("temp-val").textContent = d.temp_c !== null ? `TEMP: ${d.temp_c}°C` : "TEMP: --";
+        document.getElementById("disk-val").textContent = `SSD LIBRE: ${d.disk_free_gb} GB`;
+
+        document.getElementById("weather-city").textContent = `CLIMA // ${d.weather.city}`;
+        document.getElementById("weather-temp").textContent = d.weather.temp;
+        document.getElementById("weather-desc").textContent = `${d.weather.desc} • Viento ${d.weather.wind}`;
+
+        const mc = d.minecraft;
+        if (mc.status === "online") {
+          document.getElementById("mc-status").textContent = `EN LÍNEA (${mc.online}/${mc.max})`;
+          document.getElementById("mc-players").textContent = mc.players.length
+            ? `Conectados: ${mc.players.join(", ")}`
+            : "Sin jugadores conectados.";
+        } else if (mc.status === "starting") {
+          document.getElementById("mc-status").textContent = "CARGANDO MUNDO...";
+          document.getElementById("mc-players").textContent = "Esperando inicio del servidor.";
+        } else {
+          document.getElementById("mc-status").textContent = "APAGADO";
+          document.getElementById("mc-players").textContent = "Di 'Karen, enciende Minecraft' para iniciar.";
+        }
+      } catch (e) {}
+    }
+    setInterval(fetchTelemetry, 10000);
+    fetchTelemetry();
+
+    function connectWS() {
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        state = data.state || "idle";
+        mood = data.mood || "normal";
+        if (typeof data.dashboard_enabled === "boolean") dashboardEnabled = data.dashboard_enabled;
+        if (typeof data.night_mode === "boolean") nightMode = data.night_mode;
+        if (typeof data.volume === "number") currentVolume = data.volume;
+        if (typeof data.muted === "boolean") isMuted = data.muted;
+        subtitle.textContent = data.text || "";
+        applyUI();
+        if (dashboardEnabled && state === "idle") fetchTelemetry();
+      };
+      ws.onclose = () => setTimeout(connectWS, 2000);
+    }
+    connectWS();
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const midY = canvas.height / 2;
+      const m = MOOD_STYLES[mood] || MOOD_STYLES.normal;
+
+      const stateCfg = {
+        idle:      { amp: 10, freq: 0.012, speed: 0.03, color: m.color },
+        listening: { amp: 36, freq: 0.025, speed: 0.08, color: "#00e5ff" },
+        thinking:  { amp: 24, freq: 0.045, speed: 0.14, color: "#aaff00" },
+        speaking:  { amp: 95, freq: 0.030, speed: 0.18, color: m.color }
+      }[state] || { amp: 10, freq: 0.012, speed: 0.03, color: m.color };
+
+      ctx.beginPath();
+      ctx.lineWidth = mood === "alert" ? 5 : 4;
+      ctx.strokeStyle = stateCfg.color;
+      ctx.shadowBlur = nightMode ? 10 : 22;
+      ctx.shadowColor = stateCfg.color;
+
+      for (let x = 0; x < canvas.width; x++) {
+        const norm = x / canvas.width;
+        const envelope = Math.sin(norm * Math.PI);
+        let wave = Math.sin(x * stateCfg.freq + phase);
+
+        if (mood === "alert" && state === "speaking") {
+          wave = Math.sign(wave) * Math.pow(Math.abs(wave), 0.5) + Math.sin(x * 0.09 + phase * 2) * 0.35;
+        } else if (mood === "sarcastic" && state === "speaking") {
+          wave = Math.sin(x * stateCfg.freq + phase) * 0.75 + Math.cos(x * 0.018 - phase * 1.3) * 0.35;
+        } else if (mood === "happy" && state === "speaking") {
+          wave = Math.sin(x * stateCfg.freq + phase) + Math.sin(x * 0.05 + phase * 1.5) * 0.25;
+        }
+
+        const mod = state === "speaking" ? (Math.sin(phase * 1.7 + x * 0.01) * 0.55 + 0.45) : 1;
+        const y = midY + wave * stateCfg.amp * envelope * mod;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      phase += stateCfg.speed;
+      requestAnimationFrame(draw);
+    }
+    applyUI();
+    draw();
+  </script>
+</body>
+</html>
