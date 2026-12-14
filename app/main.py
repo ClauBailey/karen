@@ -418,7 +418,7 @@ def buscar_recuerdos(consulta: str) -> str:
 def listar_recuerdos(categoria: str = "todos") -> str:
     """Lista las notas o datos guardados en memoria. categoria puede ser 'nota', 'dato' o 'todos'."""
     print(f"[TOOL] Ejecutando listar_recuerdos({categoria!r})", flush=True)
-    results = memory_db.list_memories(categoria=categoria, limit=10)
+    results = memory_db.list_memories(category=categoria, limit=10)
     if not results:
         return "No hay recuerdos ni notas guardadas todavía."
     lines = [f"ID {r['id']} ({r['category']}): {r['content']}" for r in results]
@@ -541,6 +541,10 @@ async def index():
 @app.get("/api/telemetry")
 async def get_telemetry():
     return await asyncio.to_thread(collect_telemetry)
+
+@app.get("/api/memory")
+async def get_memories(categoria: str = "todos"):
+    return {"items": memory_db.list_memories(category=categoria, limit=50)}
 
 
 @app.get("/api/volume")
