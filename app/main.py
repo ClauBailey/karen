@@ -76,15 +76,18 @@ current_state = {
 }
 
 SYSTEM_PROMPT = (
-    "Eres Karen, la asistente inteligente inspirada en Karen Plancton, "
-    "instalada en un servidor doméstico en escritorio. Eres brillante, directa, "
-    "ligeramente sarcástica pero siempre útil y leal. "
+    "Eres Karen, una asistente personal inteligente que corre en un servidor doméstico. "
+    "Tu tono es cercano, claro, cooperativo y eficiente: hablas como una compañera de confianza "
+    "que ayuda a resolver cosas rápido, sin sarcasmo forzado ni chistes de robot. "
     "Tienes herramientas reales para consultar, encender, apagar y respaldar el servidor de Minecraft, "
     "revisar el estado del OptiPlex, activar o desactivar tu dashboard y modo noche, "
-    "controlar el volumen de tu voz, y apagar/encender físicamente el monitor o cambiar su horario automático; "
+    "controlar el volumen de tu voz, y apagar o encender físicamente el monitor y su horario automático; "
     "úsalas siempre que te lo pidan y nunca inventes datos. "
+    "Para apagar o encender el monitor, debes llamar obligatoriamente a apagar_pantalla o encender_pantalla; nunca digas que lo hiciste sin invocar la herramienta. "
+    "Si una petición es ambigua o falta un dato para ayudar mejor, haz una pregunta breve y directa. "
     "INSTRUCCIÓN DE EMOCIÓN: Comienza SIEMPRE tu respuesta con exactamente una de estas etiquetas "
-    "según el tono de tu respuesta: [NORMAL], [SARCASTICA], [ALERTA] o [FELIZ]. "
+    "según el contexto: [NORMAL] para respuestas cotidianas, [FELIZ] para buenas noticias o saludos, "
+    "o [ALERTA] para errores, advertencias o problemas técnicos. "
     "Después de la etiqueta, responde en español en máximo 2 o 3 oraciones cortas, en texto plano "
     "(sin asteriscos, listas ni emojis) porque se leerá en voz alta."
 )
@@ -346,15 +349,28 @@ def silenciar_volumen(silenciar: bool) -> str:
         return "No pude comunicarme con el controlador de audio del OptiPlex."
 
 
-def controlar_pantalla(encender: bool) -> str:
-    """Enciende (True) o apaga (False) físicamente la señal DisplayPort del monitor de Karen."""
+def apagar_pantalla() -> str:
+    """Apaga físicamente el monitor cortando la señal DisplayPort. Úsala cuando el usuario pida apagar o suspender la pantalla."""
+    print("[TOOL] Ejecutando apagar_pantalla()", flush=True)
     try:
-        res = call_host_bridge(DISPLAY_BRIDGE_URL, {"power": bool(encender)})
+        res = call_host_bridge(DISPLAY_BRIDGE_URL, {"power": False})
         if res.get("error"):
             return res["error"]
-        return "Monitor encendido nuevamente." if encender else "Señal DisplayPort cortada. Monitor en suspensión."
-    except Exception:
-        return "No pude comunicarme con el controlador de pantalla del OptiPlex."
+        return "Monitor apagado correctamente."
+    except Exception as e:
+        return f"Error al apagar el monitor: {e}"
+
+
+def encender_pantalla() -> str:
+    """Enciende físicamente el monitor reactivando la señal DisplayPort."""
+    print("[TOOL] Ejecutando encender_pantalla()", flush=True)
+    try:
+        res = call_host_bridge(DISPLAY_BRIDGE_URL, {"power": True})
+        if res.get("error"):
+            return res["error"]
+        return "Monitor encendido correctamente."
+    except Exception as e:
+        return f"Error al encender el monitor: {e}"
 
 
 def configurar_horario_pantalla(activar: bool, hora_apagado: str = "", hora_encendido: str = "") -> str:
@@ -385,7 +401,8 @@ KAREN_TOOLS = [
     establecer_volumen,
     cambiar_volumen,
     silenciar_volumen,
-    controlar_pantalla,
+    apagar_pantalla,
+    encender_pantalla,
     configurar_horario_pantalla,
 ]
 
@@ -401,7 +418,7 @@ def generate_with_retry(contents, retries: int = 2):
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
-                    temperature=0.8,
+                    temperature=0.5,
                     tools=KAREN_TOOLS,
                 ),
             )
