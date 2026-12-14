@@ -16,14 +16,14 @@ SetLogLevel(-1)
 KAREN_URL = "http://127.0.0.1:8000"
 BRIDGE_PORT = 8001
 PIPER_BIN = os.path.expanduser("~/karen/voice/piper/piper")
-VOICE_MODEL = os.path.expanduser("~/karen/voice/voices/es_MX-claude-high.onnx")
+VOICE_MODEL = os.path.expanduser("~/karen/voice/voices/es_ES-davefx-medium.onnx")
 VOSK_MODEL_PATH = os.path.expanduser("~/karen/voice/models/vosk-model-small-es-0.42")
 SCHEDULE_FILE = os.path.expanduser("~/karen/voice/display_schedule.json")
 
 SAMPLE_RATE = 16000
 BLOCK_SIZE = 4000
 POST_SPEAK_COOLDOWN = 0.8
-WAKE_WORDS = ("karen", "caren")
+WAKE_WORDS = ("artur", "arturo", "arturito", "arthur")
 FILLER_WORDS = {"oye", "hola", "eh", "hey", "ok", "bueno"}
 FOLLOWUP_TIMEOUT = 6.0
 

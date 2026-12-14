@@ -6,4 +6,4 @@ voice/models/
 voice/piper/
 voice/voices/
 voice/display_schedule.json
-app/settings.json
+app/settings.json*.db

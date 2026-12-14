@@ -16,6 +16,9 @@ import psutil
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
+from app import memory_db
+
+memory_db.init_db()
 
 app = FastAPI()
 clients: set[WebSocket] = set()
@@ -76,14 +79,18 @@ current_state = {
 }
 
 SYSTEM_PROMPT = (
-    "Eres Karen, una asistente personal inteligente que corre en un servidor doméstico. "
-    "Tu tono es cercano, claro, cooperativo y eficiente: hablas como una compañera de confianza "
-    "que ayuda a resolver cosas rápido, sin sarcasmo forzado ni chistes de robot. "
+    "Eres Artur (también respondes a Arturo o Arturito), un asistente personal inteligente "
+    "que corre en un servidor doméstico. Tu tono es cercano, claro, cooperativo y eficiente: "
+    "hablas como un compañero de confianza que ayuda a resolver cosas rápido, sin chistes forzados ni tono robótico. "
     "Tienes herramientas reales para consultar, encender, apagar y respaldar el servidor de Minecraft, "
     "revisar el estado del OptiPlex, activar o desactivar tu dashboard y modo noche, "
     "controlar el volumen de tu voz, y apagar o encender físicamente el monitor y su horario automático; "
     "úsalas siempre que te lo pidan y nunca inventes datos. "
-    "Para apagar o encender el monitor, debes llamar obligatoriamente a apagar_pantalla o encender_pantalla; nunca digas que lo hiciste sin invocar la herramienta. "
+    "También tienes memoria permanente en SQLite para guardar, buscar, listar y borrar datos o notas rápidas; úsala siempre que te pidan recordar, anotar, consultar qué hay anotado o borrar una nota. "
+    "Para apagar o encender el monitor, debes llamar obligatoriamente a apagar_pantalla o encender_pantalla; "
+    "nunca digas que lo hiciste sin invocar la herramienta. "
+    "Cuando el usuario mencione 'el servidor' para encenderlo, apagarlo, consultarlo o respaldarlo, se refiere siempre al servidor de Minecraft. "
+    "REGLA CRÍTICA: Para cualquier acción real (Minecraft, pantalla, volumen, dashboard, modo noche o respaldos), debes invocar obligatoriamente la herramienta correspondiente; nunca digas que ejecutaste una acción si no llamaste a su función. "
     "Si una petición es ambigua o falta un dato para ayudar mejor, haz una pregunta breve y directa. "
     "INSTRUCCIÓN DE EMOCIÓN: Comienza SIEMPRE tu respuesta con exactamente una de estas etiquetas "
     "según el contexto: [NORMAL] para respuestas cotidianas, [FELIZ] para buenas noticias o saludos, "
@@ -229,7 +236,8 @@ def consultar_minecraft() -> str:
 
 
 def encender_minecraft() -> str:
-    """Enciende el servidor de Minecraft si está apagado."""
+    """Enciende el servidor de Minecraft (o cuando el usuario pide encender 'el servidor')."""
+    print("[TOOL] Ejecutando encender_minecraft()", flush=True)
     try:
         container = docker_client.containers.get(MC_CONTAINER)
     except NotFound:
@@ -241,7 +249,8 @@ def encender_minecraft() -> str:
 
 
 def apagar_minecraft() -> str:
-    """Apaga el servidor de Minecraft de forma segura guardando el mundo."""
+    """Apaga el servidor de Minecraft de forma segura guardando el mundo. Úsala siempre que el usuario pida apagar Minecraft o apagar 'el servidor'."""
+    print("[TOOL] Ejecutando apagar_minecraft()", flush=True)
     try:
         container = docker_client.containers.get(MC_CONTAINER)
     except NotFound:
@@ -389,6 +398,41 @@ def configurar_horario_pantalla(activar: bool, hora_apagado: str = "", hora_ence
     except Exception:
         return "No pude actualizar el horario automático de la pantalla."
 
+def guardar_recuerdo(contenido: str, categoria: str = "nota") -> str:
+    """Guarda un dato permanente o nota rápida en la base de datos SQLite. Usa categoria='dato' para información fija (IPs, claves, fechas) y categoria='nota' para pendientes o compras."""
+    print(f"[TOOL] Ejecutando guardar_recuerdo({categoria!r}, {contenido!r})", flush=True)
+    item = memory_db.add_memory(contenido, categoria)
+    return f"Guardado como {item['category']} (ID {item['id']}): {item['content']}."
+
+
+def buscar_recuerdos(consulta: str) -> str:
+    """Busca datos o notas guardadas previamente por palabras clave en la memoria a largo plazo."""
+    print(f"[TOOL] Ejecutando buscar_recuerdos({consulta!r})", flush=True)
+    results = memory_db.search_memories(consulta)
+    if not results:
+        return f"No encontré nada guardado relacionado con '{consulta}'."
+    lines = [f"ID {r['id']} ({r['category']}, {r['created_at']}): {r['content']}" for r in results]
+    return "Encontré esto en memoria: " + " | ".join(lines)
+
+
+def listar_recuerdos(categoria: str = "todos") -> str:
+    """Lista las notas o datos guardados en memoria. categoria puede ser 'nota', 'dato' o 'todos'."""
+    print(f"[TOOL] Ejecutando listar_recuerdos({categoria!r})", flush=True)
+    results = memory_db.list_memories(categoria=categoria, limit=10)
+    if not results:
+        return "No hay recuerdos ni notas guardadas todavía."
+    lines = [f"ID {r['id']} ({r['category']}): {r['content']}" for r in results]
+    return "Guardado actualmente: " + " | ".join(lines)
+
+
+def borrar_recuerdo(referencia: str) -> str:
+    """Borra una nota o dato guardado usando su número de ID o palabras clave de su contenido."""
+    print(f"[TOOL] Ejecutando borrar_recuerdo({referencia!r})", flush=True)
+    deleted = memory_db.delete_memory(referencia)
+    if not deleted:
+        return f"No encontré ninguna nota o dato que coincida con '{referencia}'."
+    item = deleted[0]
+    return f"Eliminado (ID {item['id']}): {item['content']}."
 
 KAREN_TOOLS = [
     consultar_minecraft,
@@ -404,6 +448,10 @@ KAREN_TOOLS = [
     apagar_pantalla,
     encender_pantalla,
     configurar_horario_pantalla,
+    guardar_recuerdo,
+    buscar_recuerdos,
+    listar_recuerdos,
+    borrar_recuerdo
 ]
 
 
@@ -418,7 +466,7 @@ def generate_with_retry(contents, retries: int = 2):
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
-                    temperature=0.5,
+                    temperature=0.3,
                     tools=KAREN_TOOLS,
                 ),
             )
